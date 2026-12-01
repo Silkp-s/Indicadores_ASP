@@ -82,7 +82,7 @@ class ReporteExportService
         $detalle->setTitle('Detalle');
         $this->titulo($detalle, 'Detalle de Mediciones', $subtitulo, 12);
         $this->encabezados($detalle, [
-            'Código', 'Indicador', 'Tipo', 'Establecimiento', 'Numerador', 'Denominador', '% Cumplimiento', 'Meta', 'Brecha vs meta', 'Estado', 'Fuente', 'Periodicidad',
+            'Código', 'Indicador', 'Tipo', 'Establecimiento', 'Num.', 'Den.', '% Cumpl.', 'Meta', 'Brecha vs meta', 'Estado', 'Fuente', 'Period.',
         ]);
 
         $fila = 4;
@@ -156,7 +156,7 @@ class ReporteExportService
         $detalle->setTitle('Detalle');
         $this->titulo($detalle, 'Detalle de Proyección', $subtitulo, 10);
         $this->encabezados($detalle, [
-            'Código', 'Indicador', 'Tipo', 'Último mes', 'Cumplimiento actual', 'Proyección a dic.', 'Meta', 'Brecha', 'Estado anticipado', 'Confianza',
+            'Código', 'Indicador', 'Tipo', 'Último mes', 'Cumpl. actual', 'Proyección a dic.', 'Meta', 'Brecha', 'Estado anticipado', 'Confianza',
         ]);
 
         $fila = 4;
@@ -293,7 +293,7 @@ class ReporteExportService
         $detalle->setTitle('Detalle');
         $this->titulo($detalle, 'Detalle Histórico', $subtitulo, 9);
         $this->encabezados($detalle, [
-            'Período', 'Código', 'Indicador', 'Tipo', 'Establecimiento', '% Cumplimiento', 'Meta', 'Brecha vs meta', 'Estado',
+            'Período', 'Código', 'Indicador', 'Tipo', 'Establecimiento', '% Cumpl.', 'Meta', 'Brecha vs meta', 'Estado',
         ]);
 
         $fila = 4;
@@ -389,7 +389,7 @@ class ReporteExportService
                 'labels' => array_keys($porEstablecimiento),
                 'valores' => array_values($porEstablecimiento),
             ],
-            'encabezados' => ['Código', 'Indicador', 'Tipo', 'Establecimiento', 'Numerador', 'Denominador', '% Cumplimiento', 'Meta', 'Brecha vs meta', 'Estado', 'Fuente', 'Periodicidad'],
+            'encabezados' => ['Código', 'Indicador', 'Tipo', 'Establecimiento', 'Num.', 'Den.', '% Cumpl.', 'Meta', 'Brecha vs meta', 'Estado', 'Fuente', 'Period.'],
             'estado_indice' => 9,
             'filas' => $medidas->take(20)->map(fn ($m) => [
                 $m->indicador?->codigo,
@@ -433,7 +433,7 @@ class ReporteExportService
             ],
             'grafico_titulo' => 'Estados anticipados a diciembre',
             'trayectoria' => $resultado['chart_anual'],
-            'encabezados' => ['Código', 'Indicador', 'Tipo', 'Último mes', 'Cumplimiento actual', 'Proyección a dic.', 'Meta', 'Brecha', 'Estado anticipado', 'Confianza'],
+            'encabezados' => ['Código', 'Indicador', 'Tipo', 'Último mes', 'Cumpl. actual', 'Proyección a dic.', 'Meta', 'Brecha', 'Estado anticipado', 'Confianza'],
             'estado_indice' => 8,
             'filas' => collect($resultado['indicadores_proyectados'])->take(20)->map(fn ($p) => [
                 $p['codigo'],
@@ -522,7 +522,7 @@ class ReporteExportService
             ],
             'grafico' => $semaforo,
             'grafico_titulo' => 'Distribución del semáforo',
-            'encabezados' => ['Período', 'Código', 'Indicador', 'Tipo', 'Establecimiento', '% Cumplimiento', 'Meta', 'Brecha vs meta', 'Estado'],
+            'encabezados' => ['Período', 'Código', 'Indicador', 'Tipo', 'Establecimiento', '% Cumpl.', 'Meta', 'Brecha vs meta', 'Estado'],
             'estado_indice' => 8,
             'filas' => $medidas->take(20)->map(fn ($m) => [
                 $this->mesNombre((int) $m->mes).' '.$ano,
@@ -639,7 +639,7 @@ class ReporteExportService
             $fila++;
         }
 
-        $this->insertarImagen($hoja, $this->generarImagenCircular($datos), $titulo, 'F4', 250, 250);
+        $this->insertarImagen($hoja, $this->generarImagenCircular($datos), $titulo, 'F4', 220, 220);
     }
 
     /**
@@ -647,7 +647,7 @@ class ReporteExportService
      */
     private function agregarGraficoBarras(Worksheet $hoja, string $titulo, array $datos, string $nombre): void
     {
-        $this->insertarImagen($hoja, $this->generarImagenBarras($datos), $titulo, 'F22', 396, 220);
+        $this->insertarImagen($hoja, $this->generarImagenBarras($datos), $titulo, 'F22', 330, 185);
     }
 
     /**
@@ -673,7 +673,7 @@ class ReporteExportService
             $fila++;
         }
 
-        $this->insertarImagen($hoja, $this->generarImagenLinea($chart), $titulo, 'F22', 396, 220);
+        $this->insertarImagen($hoja, $this->generarImagenLinea($chart), $titulo, 'F22', 330, 185);
     }
 
     /**
