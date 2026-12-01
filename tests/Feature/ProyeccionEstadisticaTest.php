@@ -138,6 +138,51 @@ test('proyectarIndicador genera estado Crítico cuando la proyección a diciembr
         ->and($proyeccion['alerta_ejecutiva'])->toContain('Alerta crítica');
 });
 
+test('el gráfico anual normaliza las series a % de la meta y fija la meta en 100', function () {
+    // MS-01 (meta 80 %) con avance exactamente en meta (80/100).
+    for ($m = 1; $m <= 6; $m++) {
+        IndicadorMedida::create([
+            'indicadores_id' => $this->indicadorPositivo->id,
+            'establecimientos_id' => $this->cesfam->id,
+            'ano' => 2026,
+            'mes' => $m,
+            'numerador_value' => 80,
+            'denominador_value' => 100,
+            'porcentaje_cumplimiento' => 80.0,
+            'status' => 'Cumpliendo',
+        ]);
+    }
+
+    // IAAPS-03 (tasa, meta 1.25) con tasa exactamente en meta (1250/1000 = 1.25).
+    $tasa = Indicador::create([
+        'codigo' => 'IAAPS-03',
+        'nombre' => 'Tasa de consultas médicas de morbilidad',
+        'tipo' => 'IAAPS',
+        'target_value' => 1.25,
+        'periodicidad' => 'Mensual',
+        'fu' => 'REM-A',
+        'is_active' => true,
+    ]);
+
+    for ($m = 1; $m <= 6; $m++) {
+        IndicadorMedida::create([
+            'indicadores_id' => $tasa->id,
+            'establecimientos_id' => $this->cesfam->id,
+            'ano' => 2026,
+            'mes' => $m,
+            'numerador_value' => 1250,
+            'denominador_value' => 1000,
+            'porcentaje_cumplimiento' => 100.0,
+            'status' => 'Cumpliendo',
+        ]);
+    }
+
+    $chart = $this->service->obtenerProyeccionesDashboard(2026, 6)['chart_anual'];
+
+    expect($chart['series_target'])->toBe(array_fill(0, 12, 100.0))
+        ->and($chart['series_real'][5])->toBe(100.0);
+});
+
 test('la vista /centro-mando carga el motor de proyección estadística con KPIs y gráficos', function () {
     // Crear mediciones en varios meses para 2026
     for ($m = 1; $m <= 6; $m++) {

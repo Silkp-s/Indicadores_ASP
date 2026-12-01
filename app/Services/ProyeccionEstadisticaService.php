@@ -512,6 +512,10 @@ class ProyeccionEstadisticaService
     /**
      * Construye las series de datos para el gráfico de proyección anual en ApexCharts.
      *
+     * Todas las series se expresan como «% de la meta» (100 = cumple), de modo que la
+     * meta objetivo es una línea de referencia constante en 100 %. Así los indicadores
+     * con meta porcentual, en tasa o inversa conviven en una escala comparable.
+     *
      * @param  list<array<string, mixed>>  $proyecciones
      * @return array{
      *     categories: list<string>,
@@ -524,9 +528,8 @@ class ProyeccionEstadisticaService
     protected function construirSerieChartAnual(array $proyecciones, int $mesCorte): array
     {
         $categories = self::MESES_ABREV;
-        $total = count($proyecciones);
 
-        if ($total === 0) {
+        if ($proyecciones === []) {
             return [
                 'categories' => $categories,
                 'series_real' => array_fill(0, 12, null),
@@ -539,23 +542,19 @@ class ProyeccionEstadisticaService
         $seriesReal = [];
         $seriesRegresion = [];
         $seriesMediaMovil = [];
-        $seriesTarget = [];
-
-        // Meta promedio de la cartera evaluada
-        $targetPromedio = round(array_sum(array_column($proyecciones, 'target')) / $total, 1);
+        // La meta normalizada es siempre 100 %.
+        $seriesTarget = array_fill(0, 12, 100.0);
 
         for ($m = 1; $m <= 12; $m++) {
-            $seriesTarget[] = $targetPromedio;
-
             if ($m <= $mesCorte) {
-                // Promedio de valores reales observados en el mes m
+                // Promedio de valores reales observados en el mes m, normalizados a % de la meta.
                 $valoresMes = [];
                 foreach ($proyecciones as $p) {
                     if (isset($p['regresion']['curva_proyectada'][$m]) && $m <= $p['ultimo_mes_registrado']) {
-                        $valoresMes[] = $p['regresion']['curva_proyectada'][$m];
+                        $valoresMes[] = $this->logroMeta($p['codigo'], $p['regresion']['curva_proyectada'][$m], $p['target']);
                     }
                 }
-                $promReal = ! empty($valoresMes) ? round(array_sum($valoresMes) / count($valoresMes), 1) : null;
+                $promReal = $valoresMes !== [] ? round(array_sum($valoresMes) / count($valoresMes), 1) : null;
                 $seriesReal[] = $promReal;
 
                 // En los meses ya transcurridos, las series proyectadas se muestran en null excepto el punto de unión
@@ -574,15 +573,15 @@ class ProyeccionEstadisticaService
                 $maValores = [];
                 foreach ($proyecciones as $p) {
                     if (isset($p['regresion']['curva_proyectada'][$m])) {
-                        $regValores[] = $p['regresion']['curva_proyectada'][$m];
+                        $regValores[] = $this->logroMeta($p['codigo'], $p['regresion']['curva_proyectada'][$m], $p['target']);
                     }
                     if (isset($p['media_movil']['curva_proyectada'][$m])) {
-                        $maValores[] = $p['media_movil']['curva_proyectada'][$m];
+                        $maValores[] = $this->logroMeta($p['codigo'], $p['media_movil']['curva_proyectada'][$m], $p['target']);
                     }
                 }
 
-                $seriesRegresion[] = ! empty($regValores) ? round(array_sum($regValores) / count($regValores), 1) : null;
-                $seriesMediaMovil[] = ! empty($maValores) ? round(array_sum($maValores) / count($maValores), 1) : null;
+                $seriesRegresion[] = $regValores !== [] ? round(array_sum($regValores) / count($regValores), 1) : null;
+                $seriesMediaMovil[] = $maValores !== [] ? round(array_sum($maValores) / count($maValores), 1) : null;
             }
         }
 
@@ -593,6 +592,30 @@ class ProyeccionEstadisticaService
             'series_media_movil' => $seriesMediaMovil,
             'series_target' => $seriesTarget,
         ];
+    }
+
+    /**
+     * Convierte un valor observado/proyectado (en su escala original) a «% de la meta»
+     * (100 = cumple), aplicando la lógica de cálculo propia de cada indicador.
+     */
+    private function logroMeta(string $codigo, float $valor, float $target): float
+    {
+        // Tasa: el valor original es tasa*100 y la meta es la tasa (ej. IAAPS-03 meta 1.25).
+        if (in_array($codigo, AlertaEngine::INDICADORES_TASA, true)) {
+            return $target > 0 ? round($valor / $target, 2) : 0.0;
+        }
+
+        // Inverso (menos es mejor, ej. IAAPS-04 derivación ≤ 10 %).
+        if (in_array($codigo, AlertaEngine::INDICADORES_INVERSOS, true)) {
+            if ($valor <= 0.0) {
+                return 100.0;
+            }
+
+            return round(($target / $valor) * 100, 2);
+        }
+
+        // Porcentaje (más es mejor): el valor ya está en % y la meta en %.
+        return $target > 0 ? round(($valor / $target) * 100, 2) : 0.0;
     }
 
     /**

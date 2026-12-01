@@ -467,14 +467,14 @@
                         <span>Trayectoria Anual: Avance Real vs Proyección Estadística a Diciembre</span>
                     </h3>
                     <p class="text-xs text-[#64748B]">
-                        Comparación de la senda real observada (meses 1..{{ $mes }}) y las proyecciones de Regresión Lineal y Media Móvil (meses {{ min(12, $mes + 1) }}..12).
+                        Avance y proyecciones expresados como % de la meta (100 = cumple). Senda real (meses 1..{{ $mes }}) y proyecciones de Regresión Lineal y Media Móvil (meses {{ min(12, $mes + 1) }}..12).
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3 text-[11px] font-medium text-[#475569]">
-                    <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#2f6fed]"></span> Real Observado</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#8B5CF6]"></span> Regresión Lineal</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#06B6D4]"></span> Media Móvil (SMA-3)</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#10B981]"></span> Meta Objetivo</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#2563EB]"></span> Real Observado</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#F97316]"></span> Regresión Lineal</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#16A34A]"></span> Media Móvil (SMA-3)</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#94A3B8]"></span> Meta (100%)</span>
                 </div>
             </div>
             <div id="chart-proyeccion-anual" class="min-h-[320px]"></div>
@@ -818,22 +818,22 @@ document.addEventListener('DOMContentLoaded', () => {
         const proyeccionOptions = {
             series: [
                 {
-                    name: 'Avance Real Observado (%)',
+                    name: 'Avance Real Observado (% de la meta)',
                     type: 'area',
                     data: chartProyeccionData.series_real
                 },
                 {
-                    name: 'Proyección Regresión Lineal (%)',
+                    name: 'Proyección Regresión Lineal (% de la meta)',
                     type: 'line',
                     data: chartProyeccionData.series_regresion
                 },
                 {
-                    name: 'Proyección Media Móvil (SMA-3) (%)',
+                    name: 'Proyección Media Móvil (SMA-3) (% de la meta)',
                     type: 'line',
                     data: chartProyeccionData.series_media_movil
                 },
                 {
-                    name: 'Meta Objetivo Promedio (%)',
+                    name: 'Meta Objetivo (100%)',
                     type: 'line',
                     data: chartProyeccionData.series_target
                 }
@@ -844,7 +844,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 toolbar: { show: false },
                 fontFamily: 'inherit'
             },
-            colors: ['#2f6fed', '#8B5CF6', '#06B6D4', '#10B981'],
+            colors: ['#2563EB', '#F97316', '#16A34A', '#94A3B8'],
             stroke: {
                 width: [3, 2.5, 2.5, 2],
                 curve: ['smooth', 'straight', 'smooth', 'straight'],
@@ -873,7 +873,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             },
             yaxis: {
-                title: { text: 'Cumplimiento (%)' },
+                title: { text: 'Cumplimiento (% de la meta)' },
                 labels: {
                     formatter: (val) => val !== null && val !== undefined ? val.toFixed(0) + '%' : ''
                 }

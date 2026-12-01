@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Alerta;
 use App\Models\AlertaRegla;
 use App\Models\Establecimiento;
 use App\Models\IndicadorMedida;
 use App\Services\ReporteExportService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -43,6 +45,13 @@ class ReporteController extends Controller
         $ano = (int) ($request->input('ano') ?: now()->year);
         $mes = (int) ($request->input('mes') ?: now()->month);
 
+        $stats = [
+            'total_mediciones' => IndicadorMedida::count(),
+            'periodos' => $periodos->count(),
+            'establecimientos' => Establecimiento::where('is_active', true)->count(),
+            'alertas_abiertas' => Alerta::whereIn('estado', ['Pendiente', 'Revisada'])->count(),
+        ];
+
         return view('reportes.index', [
             'periodos' => $periodos,
             'establecimientos' => Establecimiento::where('is_active', true)->orderBy('nombre')->get(['id', 'nombre', 'tipo']),
@@ -50,7 +59,45 @@ class ReporteController extends Controller
             'severidades' => AlertaRegla::SEVERIDADES,
             'ano' => $ano,
             'mes' => $mes,
+            'stats' => $stats,
         ]);
+    }
+
+    /**
+     * Devuelve los datos del reporte para la vista previa en vivo (JSON).
+     */
+    public function preview(Request $request): JsonResponse
+    {
+        $datos = $request->validate([
+            'tipo' => ['required', 'in:mensual,trimestral,alertas,historico'],
+            'ano' => ['required', 'integer', 'min:2000', 'max:2100'],
+            'mes' => ['nullable', 'integer', 'between:1,12'],
+            'trimestre' => ['nullable', 'integer', 'between:1,4'],
+            'mes_desde' => ['nullable', 'integer', 'between:1,12'],
+            'mes_hasta' => ['nullable', 'integer', 'between:1,12'],
+            'establecimiento_id' => ['nullable', 'integer', 'exists:establecimientos,id'],
+            'tipo_indicador' => ['nullable', 'in:Meta Sanitaria,IAAPS'],
+            'severidad' => ['nullable', 'in:Crítica,Advertencia,Informativa'],
+        ]);
+
+        $ano = (int) $datos['ano'];
+        $mes = (int) ($datos['mes'] ?? now()->month);
+        $trimestre = (int) ($datos['trimestre'] ?? (int) ceil($mes / 3));
+        $mesDesde = (int) ($datos['mes_desde'] ?? 1);
+        $mesHasta = (int) ($datos['mes_hasta'] ?? now()->month);
+        $establecimientoId = isset($datos['establecimiento_id']) ? (int) $datos['establecimiento_id'] : null;
+
+        return response()->json($this->reportes->vistaPrevia(
+            $datos['tipo'],
+            $ano,
+            $mes,
+            $trimestre,
+            $mesDesde,
+            $mesHasta,
+            $establecimientoId,
+            $datos['tipo_indicador'] ?? null,
+            $datos['severidad'] ?? null,
+        ));
     }
 
     /**
@@ -59,11 +106,13 @@ class ReporteController extends Controller
     public function exportar(Request $request): BinaryFileResponse
     {
         $datos = $request->validate([
-            'tipo' => ['required', 'in:mensual,trimestral,alertas'],
+            'tipo' => ['required', 'in:mensual,trimestral,alertas,historico'],
             'formato' => ['required', 'in:xlsx,pdf'],
             'ano' => ['required', 'integer', 'min:2000', 'max:2100'],
             'mes' => ['nullable', 'integer', 'between:1,12'],
             'trimestre' => ['nullable', 'integer', 'between:1,4'],
+            'mes_desde' => ['nullable', 'integer', 'between:1,12'],
+            'mes_hasta' => ['nullable', 'integer', 'between:1,12'],
             'establecimiento_id' => ['nullable', 'integer', 'exists:establecimientos,id'],
             'tipo_indicador' => ['nullable', 'in:Meta Sanitaria,IAAPS'],
             'severidad' => ['nullable', 'in:Crítica,Advertencia,Informativa'],
@@ -80,6 +129,8 @@ class ReporteController extends Controller
         $ano = (int) $datos['ano'];
         $mes = (int) ($datos['mes'] ?? now()->month);
         $trimestre = (int) ($datos['trimestre'] ?? (int) ceil($mes / 3));
+        $mesDesde = (int) ($datos['mes_desde'] ?? 1);
+        $mesHasta = (int) ($datos['mes_hasta'] ?? now()->month);
         $establecimientoId = isset($datos['establecimiento_id']) ? (int) $datos['establecimiento_id'] : null;
         $tipoIndicador = $datos['tipo_indicador'] ?? null;
         $severidad = $datos['severidad'] ?? null;
@@ -88,9 +139,10 @@ class ReporteController extends Controller
             'mensual' => $this->reportes->generarMensual($ano, $mes, $establecimientoId, $tipoIndicador),
             'trimestral' => $this->reportes->generarTrimestral($ano, $trimestre, $establecimientoId, $tipoIndicador),
             'alertas' => $this->reportes->generarAlertas($ano, $mes, $severidad),
+            'historico' => $this->reportes->generarHistorico($ano, $mesDesde, $mesHasta, $establecimientoId, $tipoIndicador),
         };
 
-        $nombre = $this->nombreArchivo($datos['tipo'], $datos['formato'], $ano, $mes, $trimestre);
+        $nombre = $this->nombreArchivo($datos['tipo'], $datos['formato'], $ano, $mes, $trimestre, $mesDesde, $mesHasta);
 
         return $this->descargar($spreadsheet, $datos['formato'], $nombre);
     }
@@ -107,7 +159,12 @@ class ReporteController extends Controller
 
         $ruta = sys_get_temp_dir().DIRECTORY_SEPARATOR.uniqid('reporte_', true).'.'.$extension;
 
-        $writer = $formato === 'pdf' ? new Dompdf($spreadsheet) : new Xlsx($spreadsheet);
+        if ($formato === 'pdf') {
+            $writer = new Dompdf($spreadsheet);
+            $writer->writeAllSheets();
+        } else {
+            $writer = new Xlsx($spreadsheet);
+        }
         $writer->save($ruta);
 
         return response()->download($ruta, $nombre, ['Content-Type' => $mime])->deleteFileAfterSend(true);
@@ -116,7 +173,7 @@ class ReporteController extends Controller
     /**
      * Nombre de archivo legible del reporte descargado.
      */
-    private function nombreArchivo(string $tipo, string $formato, int $ano, int $mes, int $trimestre): string
+    private function nombreArchivo(string $tipo, string $formato, int $ano, int $mes, int $trimestre, int $mesDesde, int $mesHasta): string
     {
         $extension = $formato === 'pdf' ? 'pdf' : 'xlsx';
 
@@ -124,6 +181,7 @@ class ReporteController extends Controller
             'mensual' => "Reporte_Mensual_{$ano}_".sprintf('%02d', $mes),
             'trimestral' => "Reporte_Trimestral_{$ano}_T{$trimestre}",
             'alertas' => "Reporte_Alertas_{$ano}_".sprintf('%02d', $mes),
+            'historico' => "Reporte_Historico_{$ano}_".sprintf('%02d', $mesDesde).'-'.sprintf('%02d', $mesHasta),
         };
 
         return "{$prefijo}.{$extension}";

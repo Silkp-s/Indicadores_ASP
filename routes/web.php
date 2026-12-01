@@ -109,6 +109,7 @@ Route::middleware(['auth', 'role:Admin|Usuario'])->group(function () {
 
     // Módulo 6 · Reportes exportables (PDF/Excel)
     Route::get('/reportes', [ReporteController::class, 'index'])->name('reportes.index');
+    Route::get('/reportes/vista-previa', [ReporteController::class, 'preview'])->name('reportes.preview');
     Route::get('/reportes/exportar', [ReporteController::class, 'exportar'])->name('reportes.exportar');
 
     // Configuración: perfil y contraseña (todos) + parámetros del sistema (admin)

@@ -111,3 +111,64 @@ test('exporta el reporte trimestral en Excel aun sin mediciones', function () {
         ->assertOk()
         ->assertDownload('Reporte_Trimestral_2026_T3.xlsx');
 });
+
+test('exporta el reporte trimestral en PDF con la trayectoria del gráfico', function () {
+    $est = Establecimiento::factory()->create(['nombre' => 'CESFAM Los Cerros']);
+    $indicador = Indicador::factory()->create([
+        'codigo' => 'MS-01',
+        'tipo' => 'Meta Sanitaria',
+        'target_value' => 90,
+    ]);
+
+    for ($m = 1; $m <= 6; $m++) {
+        IndicadorMedida::create([
+            'indicadores_id' => $indicador->id,
+            'establecimientos_id' => $est->id,
+            'ano' => 2026,
+            'mes' => $m,
+            'numerador_value' => 50 + ($m * 5),
+            'denominador_value' => 100,
+            'porcentaje_cumplimiento' => 50 + ($m * 5),
+            'status' => 'Cumpliendo',
+        ]);
+    }
+
+    $this->actingAs($this->user)
+        ->get(route('reportes.exportar', [
+            'tipo' => 'trimestral',
+            'formato' => 'pdf',
+            'ano' => 2026,
+            'trimestre' => 2,
+        ]))
+        ->assertOk()
+        ->assertDownload('Reporte_Trimestral_2026_T2.pdf');
+});
+
+test('la vista previa en vivo devuelve los datos en JSON', function () {
+    $this->actingAs($this->user)
+        ->get(route('reportes.preview', ['tipo' => 'mensual', 'ano' => 2026, 'mes' => 10]))
+        ->assertOk()
+        ->assertJsonStructure(['tipo', 'titulo', 'subtitulo', 'resumen', 'grafico', 'grafico_titulo', 'barras', 'encabezados', 'estado_indice', 'filas'])
+        ->assertJson(['tipo' => 'mensual', 'titulo' => 'Reporte Mensual de Cumplimiento']);
+});
+
+test('la vista previa trimestral incluye la trayectoria anual del gráfico', function () {
+    $this->actingAs($this->user)
+        ->get(route('reportes.preview', ['tipo' => 'trimestral', 'ano' => 2026, 'trimestre' => 3]))
+        ->assertOk()
+        ->assertJsonStructure(['trayectoria' => ['categories', 'series_real', 'series_regresion', 'series_media_movil', 'series_target']])
+        ->assertJson(['tipo' => 'trimestral']);
+});
+
+test('exporta el reporte histórico en Excel con un rango de meses', function () {
+    $this->actingAs($this->user)
+        ->get(route('reportes.exportar', [
+            'tipo' => 'historico',
+            'formato' => 'xlsx',
+            'ano' => 2026,
+            'mes_desde' => 1,
+            'mes_hasta' => 6,
+        ]))
+        ->assertOk()
+        ->assertDownload('Reporte_Historico_2026_01-06.xlsx');
+});
